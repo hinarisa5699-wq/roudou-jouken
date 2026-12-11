@@ -562,7 +562,7 @@ function nextSummary(){
   tb+='<tr><td class="l"><b>合計</b></td>'+months.map(x=>`<td class="${x.src?'':'av'}"><b>${val(x).toLocaleString()}</b></td>`).join('')+`<td><b>${sum.toLocaleString()}</b></td></tr>`;
   const payLab=(prevC.pay)+'月';
   window.__nx={py,pm,tot};
-  $('nxTitle').textContent=py+'年'+pm+'月支給でお受け取りになる手当（予想）';
+  $('nxTitle').textContent='次のまとめ払い　'+py+'年'+pm+'月支給でお受け取りになる手当（予想）';
   $('nxBox').innerHTML=`<div class="nx">
    <div><div class="lb">① ${ov?ov.paid:payLab}にまとめてお支払い済み<br>（${rng(months.slice(si))}分の前払い・${months[si].m}月分×${ov?ov.n:months.length}）${note(months[si].src?[]:[months[si]])}</div><div class="vl">${advPaid.toLocaleString()}</div></div>
    <div><div class="lb">② ${rng(months)}の実績の合計${note(miss)}</div><div class="vl">${sum.toLocaleString()}</div></div>
