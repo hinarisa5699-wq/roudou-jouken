@@ -157,6 +157,10 @@ td.av{color:#b7791f}
   <!-- ② -->
   <section id="p2" class="panel hide">
     <div class="card">
+      <h2 id="cpTitle">今月の給与（予想）</h2>
+      <div id="cpBox"></div>
+    </div>
+    <div class="card">
       <h2 id="nxTitle">次のまとめ払いでお受け取りになる手当（予想）</h2>
       <div id="nxBox"></div>
     </div>
@@ -557,6 +561,7 @@ function nextSummary(){
   names.forEach(n=>{const r=months.map(x=>cell(x,n));if(!r.some(v=>v))return;tb+=`<tr><td class="l">${n}</td>`+r.map((v,i)=>`<td class="${months[i].src?'':'av'}">${v.toLocaleString()}</td>`).join('')+`<td>${r.reduce((a,b)=>a+b,0).toLocaleString()}</td></tr>`});
   tb+='<tr><td class="l"><b>合計</b></td>'+months.map(x=>`<td class="${x.src?'':'av'}"><b>${val(x).toLocaleString()}</b></td>`).join('')+`<td><b>${sum.toLocaleString()}</b></td></tr>`;
   const payLab=(prevC.pay)+'月';
+  window.__nx={py,pm,tot};
   $('nxTitle').textContent=py+'年'+pm+'月支給でお受け取りになる手当（予想）';
   $('nxBox').innerHTML=`<div class="nx">
    <div><div class="lb">① ${ov?ov.paid:payLab}にまとめてお支払い済み<br>（${rng(months.slice(si))}分の前払い・${months[si].m}月分×${ov?ov.n:months.length}）${note(months[si].src?[]:[months[si]])}</div><div class="vl">${advPaid.toLocaleString()}</div></div>
@@ -568,8 +573,33 @@ function nextSummary(){
    <h3 style="font-size:14px;margin:12px 0 4px">${rng(months)}の手当の実績</h3><div class="tw"><table>${tb}</table></div>
    <p class="note">※ 予想です。「予想・未計算のため平均値」の月は、計算済みの${known.length?lab(known):'直近の月'}分の平均（${yen(avg)}）で出しています。①で前払いの基準の月が入社前の人は、前払いが0円になり、その期間の手当は③の清算で受け取ります。ベア手当・調整手当は毎月の給与で支給されます。①の予想入力で保存した月は、自分の予想を使います。</p>`;
 }
+function renderCurPay(){ // 今月の給料日（20日）に入る給与の予想。給与は先月分（12月支給＝11月分）
+  const now=new Date(),py=now.getFullYear(),pm=now.getMonth()+1,wd=new Date(py,pm-2,1),wy=wd.getFullYear(),wm=wd.getMonth()+1;
+  const key=(y,m)=>y+'-'+String(m).padStart(2,'0'),wk=key(wy,wm),A=ME.act||{};
+  $('cpTitle').textContent=py+'年'+pm+'月20日支給の給与（予想・'+wm+'月分）';
+  const K=ME.k,fixed=K?K.fixed:n0(ST.fixed);
+  if(!fixed){$('cpBox').innerHTML='<p class="note">固定給の登録がありません。③のタブで固定給を入れると、ここに出ます。</p>';return}
+  // ベア・調整手当（毎月払い）：実績→自分の予想→直近の実績の順
+  let bea=0,cho=0,src='';
+  if(A[wk]){bea=A[wk].bea||0;cho=A[wk].cho||0;src='実績'}
+  else if(ST.preds[wk]){bea=ST.preds[wk].bea||0;cho=ST.preds[wk].cho||0;src='自分の予想'}
+  else{const ks=Object.keys(A).filter(k=>k<wk).sort();const l=ks[ks.length-1];if(l){bea=A[l].bea||0;cho=A[l].cho||0;src=(+l.slice(5))+'月分の実績と同じで計算'}}
+  const P=[1,3,7,9],isLump=P.includes(pm)&&window.__nx&&window.__nx.py===py&&window.__nx.pm===pm,lump=isLump?window.__nx.tot:0;
+  const gross=fixed+bea+cho+lump;
+  const useReg=!!(K&&K.grade&&GR[K.grade-1]),std=useReg?GR[K.grade-1][1]:fixed;
+  const T=tedori(gross,std,K?K.age40:!!ST.age,K?K.dep:n0(ST.fuyo));
+  const ln=(l,v,b)=>`<div class="calc-line"><span>${l}</span><span>${b?'<b>':''}${v}${b?'</b>':''}</span></div>`;
+  let nextPay='';if(!isLump){for(let yy=py;yy<=py+1&&!nextPay;yy++)for(const m of P){if(new Date(yy,m-1,20)>new Date(py,pm-1,20)){nextPay=(yy!==py?yy+'年':'')+m+'月20日';break}}}
+  $('cpBox').innerHTML=ln('固定給',yen(fixed))
+    +(bea?ln('ベア手当（'+wm+'月分）',yen(bea)):'')+(cho?ln('調整手当（'+wm+'月分）',yen(cho)):'')
+    +(isLump?ln('手当のまとめ払い（下の入金予想）',yen(lump)):'')
+    +ln('総支給',yen(gross),1)+ln('社会保険料','−'+yen(T.sha))+ln('所得税','−'+yen(T.tax))
+    +`<div class="nxt"><div><b>手取り（予想）</b></div><div class="vl">${yen(T.net)}</div></div>`
+    +`<p class="note">${isLump?'':'今月は達成手当などのまとめ払いはありません（次は'+nextPay+'）。'}${src&&(bea||cho)?'ベア・調整手当は'+src+'。':''}${useReg?'社会保険は今の'+K.grade+'等級で計算。':''}固定給は基本給・資格・経験値・役職手当など。社会保険料は健保・厚生年金・雇用保険の本人負担。通勤手当・残業代・住民税は含みません。</p>`;
+}
 function renderSchedule(){
   try{nextSummary()}catch(e){$('nxBox').textContent=''}
+  try{renderCurPay()}catch(e){$('cpBox').textContent=''}
   const y=+$('sYear').value;
   let h='<tr><th>計算月</th>'+Array.from({length:12},(_,i)=>`<th>${i+1}月分</th>`).join('')+'<th>年計</th></tr><tr><td class="l">手当合計</td>';
   let s=0;
