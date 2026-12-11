@@ -449,7 +449,7 @@ function calcDept(){
 const pct=r=>Math.round(r*1000)/10+'%';let CHO=0;
 function initForm(){
   $('cMonth').innerHTML=Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}月分</option>`).join('');
-  const td=new Date(); // 計算月の初期値は今月（12月なら12月分）
+  const td0=new Date(),td=new Date(td0.getFullYear(),td0.getMonth()-1,1); // 計算月の初期値は先月分（12月なら、12月の給与で出る11月分）
   $('cYear').value=String(td.getFullYear());$('cMonth').value=String(td.getMonth()+1);
   $('cDept').value=ST.dept||DEPT_OF[ME.n]||'nurse';
   const K=ME.k;
