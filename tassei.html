@@ -57,6 +57,10 @@ td.av{color:#b7791f}
 .abd{border:2px solid #d1d5db;border-radius:12px;padding:8px 12px;background:#fff;margin:8px 0}
 .abd .ln{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}.abd .ln b{font-size:17px}
 @media (max-width:380px){.abc .ln{font-size:12px}.abc .netv{font-size:19px}}
+.svt td.ci{width:58px;padding:3px}.svt td.ci input{padding:6px 4px;font-size:15px;width:100%;box-sizing:border-box;text-align:center}
+.svt td.ci input::-webkit-outer-spin-button,.svt td.ci input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}.svt td.ci input{-moz-appearance:textfield;padding:6px 2px}
+.svt th{font-size:12px;line-height:1.2}
+@media (max-width:560px){.svt{font-size:12px}.svt td,.svt th{padding:4px 3px}.svt td.l{white-space:normal;min-width:5.5em}.svt td.ci{width:46px}}
 .src-j{color:var(--mint2);font-weight:700}
 .src-y{color:#b7791f;font-weight:700}
 .plus{color:var(--mint2);font-weight:700}.minus{color:var(--red);font-weight:700}
@@ -121,7 +125,7 @@ td.av{color:#b7791f}
           <option value="nurse">ナース（訪問看護）</option><option value="helper">ヘルパー（訪問介護）</option>
           <option value="day">デイサービス</option><option value="cm">ケアマネ</option><option value="jimu">事務</option></select></div>
       </div>
-      <p class="note">自分の達成シートと同じ数字を入れると、同じ計算で手当が出ます。件数は単独・同行・新人同行を合わせた件数です。</p>
+      <p class="note">自分の達成シートと同じ数字を入れると、同じ計算で手当が出ます。サービスごとに単独・同行・新人同行の件数を分けて入れてください。</p>
     </div>
     <div class="card"><h2 id="dTitle"></h2><div id="deptBox"></div><div class="note" id="dRules"></div></div>
     <div class="card">
@@ -344,18 +348,20 @@ const HOURS_OF={'西田 悠紀':150,'石田 邦子':160,'佐藤 直子':128,'谷
 const n0=v=>{const x=parseFloat(v);return isNaN(x)?0:x};
 const R=Math.round,FL=Math.floor;
 const inp=(id,label,val,extra)=>`<div><label>${label}</label><input id="${id}" type="number" inputmode="decimal" ${val!==undefined&&val!==''?'value="'+val+'"':''} ${extra||''}></div>`;
-const svcTable=(list,pre,showRate)=>'<div class="tw"><table><tr><th>サービス</th><th>単価</th><th>件数</th><th>売上</th></tr>'+list.map((s,i)=>`<tr><td class="l">${s[0]}</td><td>${s[1].toLocaleString()}</td><td style="width:90px"><input id="${pre}${i}" type="number" inputmode="numeric" style="padding:6px;font-size:15px"></td><td id="${pre}${i}_y"></td></tr>`).join('')+'</table></div>';
+const svcTable=(list,pre,showRate)=>'<div class="tw"><table class="svt"><tr><th>サービス</th><th>単価</th><th>単独</th><th>同行</th><th>新人<br>同行</th><th>売上</th></tr>'+list.map((s,i)=>`<tr><td class="l">${s[0]}</td><td>${s[1].toLocaleString()}</td>${['','d','s'].map(k=>`<td class="ci"><input id="${pre}${k}${i}" type="number" inputmode="numeric"></td>`).join('')}<td id="${pre}${i}_y"></td></tr>`).join('')+'</table></div><p class="note" style="margin:4px 0 0">売上は（単独＋同行＋新人同行）の件数×単価。新人同行は1件3,000円を達成手当の計算に足します。</p>';
+const svCnt=i=>v('sv'+i)+v('svd'+i)+v('svs'+i);
+const shinCnt=list=>list.reduce((a,_,i)=>a+v('svs'+i),0);
 function buildDept(d){
   const h=HOURS_OF[ME.n]||(ME.k&&ME.k.hours)||160;let html='',title='',rules='';
   if(d==='nurse'){title='ナースステーション達成率計算シート';
-    html=`<div class="row3">${inp('fNorma','ノルマ（円/時間）',5000)}${inp('fHours','契約時間（h）',h)}${inp('fShin','新人同行件数（×3,000円）','')}${inp('fOnW','オンコール メイン 平日（回）×3,500円','')}${inp('fOnH','オンコール メイン 金土日祝（回）×5,000円','')}${inp('fOn2W','オンコール セカンド 平日（回）×2,000円','')}${inp('fOn2H','オンコール セカンド 金土日祝（回）×3,000円','')}</div>`+((ME.k&&ME.k.isMgr)?`<p class="note" style="margin:10px 0 0"><b>管理達成手当（ナースの管理者）</b></p><div class="row">${inp('fAllS','ナース全体の売上（円）','')}${inp('fAllT','ナース全体の目標（円）','')}</div>`:'')+svcTable(NURSE_SVC,'sv',false)+customBox('nurse');
+    html=`<div class="row3">${inp('fNorma','ノルマ（円/時間）',5000)}${inp('fHours','契約時間（h）',h)}${inp('fOnW','オンコール メイン 平日（回）×3,500円','')}${inp('fOnH','オンコール メイン 金土日祝（回）×5,000円','')}${inp('fOn2W','オンコール セカンド 平日（回）×2,000円','')}${inp('fOn2H','オンコール セカンド 金土日祝（回）×3,000円','')}</div>`+((ME.k&&ME.k.isMgr)?`<p class="note" style="margin:10px 0 0"><b>管理達成手当（ナースの管理者）</b></p><div class="row">${inp('fAllS','ナース全体の売上（円）','')}${inp('fAllT','ナース全体の目標（円）','')}</div>`:'')+svcTable(NURSE_SVC,'sv',false)+customBox('nurse');
     rules='達成手当＝（総売上＋新人同行加算）×10.2%（達成率30%以上のとき）。達成率＝総売上÷売上目標。オンコールは売上に入り、オンコール手当としても支給。処遇改善手当＝介護保険売上（訪看Ⅰ・予訪看・個別機能訓練加算）×3.6%×1/2。ベア手当＝総売上÷契約時間×0.4（毎月の給与で支給）。管理達成手当（管理者）＝ナース全体の達成率が51％以上30,000円／70％以上50,000円／80％以上80,000円／100％以上100,000円。';}
   if(d==='helper'){title='ヘルパーステーション達成率計算シート';
-    html=`<div class="row3">${inp('fNorma','ノルマ（円/時間）',4100)}${inp('fHours','契約時間（h）',h)}${inp('fShin','新人同行件数（×3,000円）','')}${inp('fJihi','自費・アロハクラブ・介護タクシーなど（円）','')}${inp('fDoko','同行援護の売上（円）','')}${inp('fOnW','オンコール 平日（回）×3,500円','')}${inp('fOnH','オンコール 金土日祝（回）×5,000円','')}</div>
+    html=`<div class="row3">${inp('fNorma','ノルマ（円/時間）',4100)}${inp('fHours','契約時間（h）',h)}${inp('fJihi','自費・アロハクラブ・介護タクシーなど（円）','')}${inp('fDoko','同行援護の売上（円）','')}${inp('fOnW','オンコール 平日（回）×3,500円','')}${inp('fOnH','オンコール 金土日祝（回）×5,000円','')}</div>
     <label style="color:var(--ink)"><input id="fZentai" type="checkbox" checked style="width:auto"> ヘルパー全体の達成率が80%以上（ベア手当の条件）</label>`+svcTable(HELPER_SVC,'sv',true)+customBox('kaigo');
     rules='処遇改善加算＝介護保険売上×28.7%（総合事業24.5%・障害12.5%・同行援護8.1%）。達成率＝（総売上＋処遇改善加算）÷売上目標。達成手当＝（総売上＋新人同行加算）×10.1%、処遇改善手当＝処遇改善加算×1/2、ベア手当＝（総売上＋新人同行加算）×0.012×0.25（全体達成率80%以上）。達成率30%未満はいずれも不支給。';}
   if(d==='day'){title='デイサービス達成率計算シート';
-    html=`<div class="row3">${inp('fNorma','ノルマ（円/時間）',3500)}${inp('fHours','契約時間（h）',h)}${inp('fShin','新人同行件数（×3,000円）','')}${inp('fOnW','オンコール 平日（回）×2,000円','')}${inp('fOnH','オンコール 土日祝（回）×3,000円','')}</div>
+    html=`<div class="row3">${inp('fNorma','ノルマ（円/時間）',3500)}${inp('fHours','契約時間（h）',h)}${inp('fOnW','オンコール 平日（回）×2,000円','')}${inp('fOnH','オンコール 土日祝（回）×3,000円','')}</div>
     <p class="note" style="margin:10px 0 0"><b>デイの売上</b>（達成シートの金額がわかる人は直接入れてください。わからない人は下の3つから概算できます）</p>
     <div class="row3">${inp('fDayU','1日の平均単位数（個別機能訓練を除く）','')}${inp('fDayD','出勤した日数','')}${inp('fDayH','平均の頭割り人数（役員除く）','')}</div>
     <div style="margin:8px 0"><button class="sub small" id="fDayCalc">単位数から計算して下に入れる</button></div>
@@ -393,28 +399,28 @@ function calcDept(){
   const d=$('cDept').value;let K=[],it=[],bea=0,RT=null;CHO=0;let MGR=null;
   const target=R(v('fNorma')*v('fHours'));
   if(d==='nurse'){
-    let sales=0,kaigo=0;NURSE_SVC.forEach((s,i)=>{const y=R(s[1]*v('sv'+i));$('sv'+i+'_y').textContent=y?y.toLocaleString():'';$('sv'+i).closest('tr').classList.toggle('empty',!y);sales+=y;if(s[2])kaigo+=y});
+    let sales=0,kaigo=0;NURSE_SVC.forEach((s,i)=>{const y=R(s[1]*svCnt(i));$('sv'+i+'_y').textContent=y?y.toLocaleString():'';$('sv'+i).closest('tr').classList.toggle('empty',!y);sales+=y;if(s[2])kaigo+=y});
     customRows().forEach(c=>{const y=R(c.p*c.c);sales+=y;if(c.r)kaigo+=y});
     const on=R(v('fOnW')*3500+v('fOnH')*5000);sales+=on;const on2=R(v('fOn2W')*2000+v('fOn2H')*3000);
-    const rate=target?sales/target:0, base=sales+v('fShin')*3000;RT=rate;
+    const rate=target?sales/target:0, base=sales+shinCnt(NURSE_SVC)*3000;RT=rate;
     const ta=rate>=0.3?R(base*0.102):0, sh=R(kaigo*0.036*0.5);bea=v('fHours')?R(sales/v('fHours')*0.4):0;
     K=[['売上目標',yen(target)],['総売上（オンコール含む）',yen(sales)],['達成率',pct(rate)],['介護保険売上',yen(kaigo)]];
     it=[['達成手当',ta],['処遇改善手当',sh],['オンコール手当',on+on2]];
     if($('fAllS')&&v('fAllS')&&v('fAllT')){const ar=v('fAllS')/v('fAllT');MGR=ar>=1?100000:ar>=0.8?80000:ar>=0.7?50000:ar>=0.51?30000:0;K.push(['ナース全体の達成率',pct(ar)]);}
   }
   if(d==='helper'||d==='day'){
-    let sales=0,kasan=0;HELPER_SVC.forEach((s,i)=>{const y=R(s[1]*v('sv'+i));$('sv'+i+'_y').textContent=y?y.toLocaleString():'';$('sv'+i).closest('tr').classList.toggle('empty',!y);sales+=y;kasan+=R(y*s[2])});
+    let sales=0,kasan=0;HELPER_SVC.forEach((s,i)=>{const y=R(s[1]*svCnt(i));$('sv'+i+'_y').textContent=y?y.toLocaleString():'';$('sv'+i).closest('tr').classList.toggle('empty',!y);sales+=y;kasan+=R(y*s[2])});
     customRows().forEach(c=>{const y=R(c.p*c.c);sales+=y;kasan+=R(y*n0(c.r))});
     sales+=v('fJihi');
     if(d==='helper'){sales+=v('fDoko');kasan+=R(v('fDoko')*0.081);
-      const rate=target?(sales+kasan)/target:0, base=sales+v('fShin')*3000, ok=rate>=0.3;RT=rate;
+      const rate=target?(sales+kasan)/target:0, base=sales+shinCnt(HELPER_SVC)*3000, ok=rate>=0.3;RT=rate;
       const ta=ok?R(base*0.101):0, sh=ok?R(kasan*0.5):0;bea=(ok&&$('fZentai').checked)?R(base*0.012*0.25):0;
       const on=R(v('fOnW')*3500+v('fOnH')*5000);
       K=[['売上目標',yen(target)],['総売上',yen(sales)],['処遇改善加算',yen(kasan)],['達成率',pct(rate)+(ok?'':'（30%未満のため不支給）')]];
       it=[['達成手当',ta],['処遇改善手当',sh],['オンコール手当',on]];
     }else{
       sales+=v('fDayS');kasan+=v('fDayK');
-      const rate=target?(sales+kasan)/target:0;RT=rate;const ta=R((sales+v('fShin')*3000)*0.101),sh=R(kasan*0.5);
+      const rate=target?(sales+kasan)/target:0;RT=rate;const ta=R((sales+shinCnt(HELPER_SVC)*3000)*0.101),sh=R(kasan*0.5);
       const on=R(v('fOnW')*2000+v('fOnH')*3000);
       K=[['売上目標',yen(target)],['総売上（デイ＋訪問）',yen(sales)],['処遇改善加算',yen(kasan)],['達成率',pct(rate)]];
       it=[['達成手当',ta],['処遇改善手当',sh],['オンコール手当',on]];
