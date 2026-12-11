@@ -576,7 +576,7 @@ function nextSummary(){
 function renderCurPay(){ // 今月の給料日（20日）に入る給与の予想。給与は先月分（12月支給＝11月分）
   const now=new Date(),py=now.getFullYear(),pm=now.getMonth()+1,wd=new Date(py,pm-2,1),wy=wd.getFullYear(),wm=wd.getMonth()+1;
   const key=(y,m)=>y+'-'+String(m).padStart(2,'0'),wk=key(wy,wm),A=ME.act||{};
-  $('cpTitle').textContent=py+'年'+pm+'月20日支給の給与（予想・'+wm+'月分）';
+  $('cpTitle').textContent=py+'年'+pm+'月20日支給の給与（おおよそ・'+wm+'月分）';
   const K=ME.k,fixed=K?K.fixed:n0(ST.fixed);
   if(!fixed){$('cpBox').innerHTML='<p class="note">固定給の登録がありません。③のタブで固定給を入れると、ここに出ます。</p>';return}
   // ベア・調整手当（毎月払い）：実績→自分の予想→直近の実績の順
@@ -594,8 +594,8 @@ function renderCurPay(){ // 今月の給料日（20日）に入る給与の予�
     +(bea?ln('ベア手当（'+wm+'月分）',yen(bea)):'')+(cho?ln('調整手当（'+wm+'月分）',yen(cho)):'')
     +(isLump?ln('手当のまとめ払い（下の入金予想）',yen(lump)):'')
     +ln('総支給',yen(gross),1)+ln('社会保険料','−'+yen(T.sha))+ln('所得税','−'+yen(T.tax))
-    +`<div class="nxt"><div><b>手取り（予想）</b></div><div class="vl">${yen(T.net)}</div></div>`
-    +`<p class="note">${isLump?'':'今月は達成手当などのまとめ払いはありません（次は'+nextPay+'）。'}${src&&(bea||cho)?'ベア・調整手当は'+src+'。':''}${useReg?'社会保険は今の'+K.grade+'等級で計算。':''}固定給は基本給・資格・経験値・役職手当など。社会保険料は健保・厚生年金・雇用保険の本人負担。通勤手当・残業代・住民税は含みません。</p>`;
+    +`<div class="nxt"><div><b>手取り（おおよそ）</b></div><div class="vl">${yen(T.net)}</div></div>`
+    +`<p class="note">${isLump?'':'今月は達成手当などのまとめ払いはありません（次は'+nextPay+'）。'}${src&&(bea||cho)?'ベア・調整手当は'+src+'。':''}固定給は基本給・資格・経験値・役職手当など。</p><p class="warn" style="margin:6px 0 0">※おおよその金額です。通勤手当・残業代・住民税は入っていません。社会保険料は、今の等級${useReg?'（'+K.grade+'等級）':''}で計算しています。</p>`;
 }
 function renderSchedule(){
   try{nextSummary()}catch(e){$('nxBox').textContent=''}
