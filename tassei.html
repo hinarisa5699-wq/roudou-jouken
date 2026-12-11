@@ -47,6 +47,16 @@ td.l{text-align:left}
 .nxt .vl{font-size:28px;font-weight:700;color:var(--mint2)}
 td.av{color:#b7791f}
 @media (max-width:560px){.nx{grid-template-columns:1fr 1fr}}
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.abc{border:2px solid #d1d5db;border-radius:12px;padding:8px 10px;background:#fff;min-width:0}
+.abc.a{border-color:#f59e0b;background:#fffbeb}.abc.b{border-color:var(--mint2);background:var(--mint)}
+.abc .abt{font-size:15px;font-weight:700}.abc .abs{font-size:11px;color:var(--sub);min-height:2.6em;line-height:1.3;margin-bottom:4px}
+.abc .ln{display:flex;justify-content:space-between;gap:4px;font-size:13px;border-bottom:1px dashed #d1d5db;padding:4px 0}
+.abc .ln span:last-child{font-weight:700;white-space:nowrap}
+.abc .net{font-size:12px;color:var(--sub);margin-top:6px}.abc .netv{font-size:22px;font-weight:700;text-align:right}
+.abd{border:2px solid #d1d5db;border-radius:12px;padding:8px 12px;background:#fff;margin:8px 0}
+.abd .ln{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}.abd .ln b{font-size:17px}
+@media (max-width:380px){.abc .ln{font-size:12px}.abc .netv{font-size:19px}}
 .src-j{color:var(--mint2);font-weight:700}
 .src-y{color:#b7791f;font-weight:700}
 .plus{color:var(--mint2);font-weight:700}.minus{color:var(--red);font-weight:700}
@@ -615,11 +625,15 @@ function renderTedori(){
   const useReg=!!(ME.k&&ME.k.grade&&GR[ME.k.grade-1]&&fixed===ME.k.fixed),regStd=useReg?GR[ME.k.grade-1][1]:0;
   const A=useReg?tedori(gross,regStd+v,age,fu):tedori(gross,gross,age,fu),B=useReg?tedori(gross,regStd,age,fu):tedori(gross,fixed,age,fu),C=B.net-A.net;
   $('tOut').innerHTML=`${ME.k?`<p class="note">今の等級は${ME.k.grade}等級（給与計算アプリの登録）</p>`:''}<p class="note">固定給 ${yen(fixed)}＋変動手当 ${yen(v)}${auto}＝月の総支給 ${yen(gross)}</p>
-  <div class="tw"><table><tr><th></th><th>${useReg?'A：変動手当も等級に入っていた場合（今の標準報酬＋変動手当の月平均）':'A：変動手当も入れて等級を決めた場合'}</th><th>${useReg?'B：今の等級のまま（給与計算アプリの登録 '+ME.k.grade+'等級）':'B：固定給だけで等級を決めた場合（今のやり方）'}</th></tr>
-  <tr><td class="l">健保の等級</td><td>${A.g}等級（標準報酬 ${yen(A.std)}）</td><td>${B.g}等級（標準報酬 ${yen(B.std)}）</td></tr>
-  <tr><td class="l">社保＋雇用保険</td><td>${yen(A.sha)}</td><td>${yen(B.sha)}</td></tr>
-  <tr><td class="l">所得税</td><td>${yen(A.tax)}</td><td>${yen(B.tax)}</td></tr>
-  <tr><td class="l"><b>手取り（月）</b></td><td><b>${yen(A.net)}</b></td><td><b>${yen(B.net)}</b></td></tr></table></div>
+  ${(()=>{const card=(cls,ttl,sub,X)=>`<div class="abc ${cls}"><div class="abt">${ttl}</div><div class="abs">${sub}</div>
+    <div class="ln"><span>健保の等級</span><span>${X.g}等級</span></div>
+    <div class="ln"><span>標準報酬</span><span>${yen(X.std)}</span></div>
+    <div class="ln"><span>社会保険料</span><span>${yen(X.sha)}</span></div>
+    <div class="ln"><span>所得税</span><span>${yen(X.tax)}</span></div>
+    <div class="net">手取り（月）</div><div class="netv">${yen(X.net)}</div></div>`;
+    const dSha=A.sha-B.sha,dTax=A.tax-B.tax;
+    return `<div class="ab">${card('a','A',useReg?'変動手当も等級に入っていた場合（今の標準報酬＋変動手当の月平均）':'変動手当も入れて等級を決めた場合',A)}${card('b','B',useReg?'今の等級のまま（給与計算アプリの登録 '+ME.k.grade+'等級）':'固定給だけで等級を決めた場合（今のやり方）',B)}</div>
+    <div class="abd"><div class="note" style="margin-bottom:2px">BはAとくらべて（月あたり）</div><div class="ln"><span>社会保険料</span><b>${sgn(-dSha)}</b></div><div class="ln"><span>所得税</span><b>${sgn(-dTax)}</b></div><div class="ln"><span>手取り</span><b class="plus">${sgn(B.net-A.net)}</b></div><div class="note">社会保険料は健保・厚生年金・雇用保険の本人負担の合計です。</div></div>`})()}
   <div class="box">C：まとめ払い（前払いで4〜6月を固定給のみ）にした効果<div class="big">月あたり ${sgn(C)}</div><div>年あたり <b>${sgn(C*12)}</b></div></div>${(()=>{const pa=Math.min(650000,Math.max(88000,A.std)),pb=Math.min(650000,Math.max(88000,B.std)),pm=Math.round((pa-pb)*5.481/1000);return pm>0?`<div class="note">※この状態が1年続くと、将来受け取る年金が月あたり約${yen(pm)}少なくなります（厚生年金・概算）</div>`:''})()}`;
 }
 
