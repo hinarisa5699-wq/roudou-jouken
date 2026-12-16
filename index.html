@@ -735,6 +735,45 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
 
 <!-- 起動処理（パスワードで復号してから実行） -->
 <script>
+/* 【追加 2026-12-16】お祝い金は「HP応募 あり」にチェックした人だけ。
+   これまでは部署・時間を選ぶと金額が自動で入り、チェックが無くても給与計算CSVに出ていた
+   （郡・大平・福田・井上さんにお祝い金が付いてしまった）。
+   ・採用通知を作る／労働条件から作り直すときは、金額・支給日を空にする
+   ・「あり」にチェックしたときだけ金額（自動計算）と支給日（入社半年後）を入れる。外すと空にする
+   ・給与計算CSVは「あり」の人だけお祝い金を出す */
+(function () {
+  if (!window.Babel || !Babel.transform) return;
+  var TAG = '[roudou-fix-1216-oiwai]';
+  var orig = Babel.transform.bind(Babel);
+  var RULES = [
+    [/if \(!Number\(oiwaiAmount\)\) setOiwaiAmount\(defaultOiwai\(\)\);\s*if \(!oiwaiDate\) setOiwaiDate\(addMonthsJ\(hireDate, 6\)\);/g,
+      "setOiwaiAmount(0); setOiwaiDate('');", 2],
+    [/setOffer\(buildOffer\(\)\);(\s*)setOiwaiAmount\(defaultOiwai\(\)\);/g,
+      "setOffer(buildOffer());$1setOiwaiAmount(0); setOiwaiDate('');", 1],
+    [/onChange:\s*e\s*=>\s*updateOffer\(\{\s*fromHP:\s*e\.target\.checked\s*\}\)/g,
+      "onChange: e => { var _on = e.target.checked; updateOffer({ fromHP: _on }); if (_on) { setOiwaiAmount(defaultOiwai()); if (!oiwaiDate) setOiwaiDate(addMonthsJ(hireDate, 6)); } else { setOiwaiAmount(0); setOiwaiDate(''); } }", 1],
+    [/return \[Number\(_r\.oiwaiAmount\) > 0 \? numOnly\(_r\.oiwaiAmount\) : '', _r\.oiwaiDate \|\| ''\];/g,
+      "var _hp = !!(_r.offer && _r.offer.fromHP); return [_hp && Number(_r.oiwaiAmount) > 0 ? numOnly(_r.oiwaiAmount) : '', _hp && Number(_r.oiwaiAmount) > 0 ? (_r.oiwaiDate || '') : ''];", 1]
+  ];
+  window.__roudouOiwaiFix = function (code) {
+    RULES.forEach(function (r) {
+      var n = (code.match(r[0]) || []).length;
+      if (n !== r[2]) console.log(TAG + ' 置き換え先の数が違います ' + n + '/' + r[2] + ' ' + r[0]);
+      code = code.replace(r[0], r[1]);
+    });
+    return code;
+  };
+  Babel.transform = function (src, opts) {
+    var res = orig(src, opts);
+    try {
+      if (res && typeof res.code === 'string' && res.code.indexOf('oiwaiAmount') >= 0) res.code = window.__roudouOiwaiFix(res.code);
+    } catch (e) { console.log(TAG + ' ' + (e && e.message || e)); }
+    return res;
+  };
+})();
+</script>
+
+<script>
 (function(){
   var root=document.getElementById("root");
   function b64d(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
