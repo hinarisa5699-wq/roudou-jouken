@@ -814,7 +814,10 @@ var e,a,n="function"==typeof Symbol?Symbol:{},t=n.iterator||"@@iterator",r=n.toS
     root.innerHTML='<div style="max-width:380px;margin:70px auto;font-family:-apple-system,Hiragino Kaku Gothic ProN,sans-serif;text-align:center;">'
       +'<h2 style="font-size:18px;color:#333;margin-bottom:4px;">労働条件通知書 作成アプリ</h2>'
       +'<p style="color:#777;font-size:13px;">このアプリはパスワードで保護されています。<br>事務で共有のパスワードを入力してください。</p>'
-      +'<input id="pw" type="password" placeholder="パスワード" autocomplete="current-password" style="padding:9px 12px;font-size:15px;width:240px;border:1px solid #bbb;border-radius:6px;" />'
+      /* 【追加 2026-12-16】同じ github.io に別アプリのパスワードも保存されていて、開くたびに違うパスワードが自動で入っていた。
+         見えないユーザー名「労働条件アプリ」を置き、Chrome がこのアプリ用に保存したパスワードを選ぶようにする */
+      +'<input id="un" type="text" name="username" autocomplete="username" value="労働条件アプリ" hidden />'
+      +'<input id="pw" type="password" name="password" placeholder="パスワード" autocomplete="current-password" style="padding:9px 12px;font-size:15px;width:240px;border:1px solid #bbb;border-radius:6px;" />'
       +'<div><button id="go" style="margin-top:12px;padding:9px 26px;background:#0066cc;color:#fff;border:none;border-radius:6px;font-size:14px;font-weight:700;cursor:pointer;">開く</button></div>'
       +'<div id="pwmsg" style="color:#c33;font-size:12px;margin-top:10px;min-height:16px;">'+(msg||"")+'</div></div>';
     var inp=document.getElementById("pw"),btn=document.getElementById("go");
