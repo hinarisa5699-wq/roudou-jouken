@@ -1611,12 +1611,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       return pages;
     }
     async function makeSaiyoPdf(preview) {
-      var W = 174, H = 253, ML = 18, MT = 22; // 印刷と同じ：A4（210×297mm）から上下22mm・左右18mmの余白を引いた紙面
+      var W = 190, H = 277, ML = 10, MT = 10; // 1枚に収めるため、A4の余白を上下左右10mmにする
       var wrap = document.createElement('div');
       wrap.className = '__spdfwrap';
       wrap.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + W + 'mm;background:#fff;';
       var st = document.createElement('style');
-      st.textContent = printRules() + '.__spdfwrap .form-preview{width:' + W + 'mm !important;min-height:0 !important;height:auto !important;padding:0 !important;margin:0 !important;box-shadow:none !important;zoom:1 !important;transform:none !important;}';
+      st.textContent = printRules() + '.__spdfwrap .form-preview{width:' + W + 'mm !important;min-height:0 !important;height:auto !important;padding:0 !important;margin:0 !important;box-shadow:none !important;zoom:1 !important;transform:none !important;}' + '.__spdfwrap .form-preview{line-height:1.45 !important;} .__spdfwrap .form-preview td,.__spdfwrap .form-preview th{padding-top:3px !important;padding-bottom:3px !important;}';
       wrap.appendChild(st);
       var c = preview.cloneNode(true);
       wrap.appendChild(c);
@@ -1625,12 +1625,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
         var canvas = await window.html2canvas(c, { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
         var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-        // 印刷と同じく、1枚に入らないときは2枚目に続ける（文字の途中で切れないよう、白い行で区切る）
-        var pages = paginate(canvas, W, H, cutPoints(c, canvas.width / c.getBoundingClientRect().width));
-        for (var pi = 0; pi < pages.length; pi++) {
-          if (pi > 0) pdf.addPage();
-          pdf.addImage(pages[pi].c.toDataURL('image/jpeg', 0.95), 'JPEG', ML, MT, W, pages[pi].hmm);
-        }
+        // 採用通知書は必ず1枚に収める（入らないときは縮小して、横は中央に置く）
+        var hmm = canvas.height * W / canvas.width, w = W, h = hmm;
+        if (h > H) { w = W * H / h; h = H; }
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', ML + (W - w) / 2, MT, w, h);
         var t = txt(c);
         var nm = (t.match(/^(.+?)\s*様/) || [])[1] || '';
         nm = nm.replace(/[\s　]+/g, '');
