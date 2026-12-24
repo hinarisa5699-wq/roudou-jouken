@@ -1569,13 +1569,35 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       for (var k = 0; k < ps.length; k++) if (/採\s*用\s*通\s*知\s*書/.test(ps[k].textContent)) return ps[k];
       return null;
     }
-    function paginate(canvas, W, H) {
+    // 区切ってよい位置（表の行の間・段落の間）。見出しの直後では切らない（見出しは次の内容と同じページへ）
+    function cutPoints(root, k) {
+      var top = root.getBoundingClientRect().top, pts = [];
+      var els = root.querySelectorAll('tr, p, li, h1, h2, h3, h4, div');
+      for (var i = 0; i < els.length; i++) {
+        var e = els[i];
+        if (e.tagName === 'DIV' && e.querySelector('div, p, table, tr, li')) continue;
+        if (e.closest('td, th') && e.tagName !== 'TR') continue;
+        var r = e.getBoundingClientRect();
+        if (r.height <= 0) continue;
+        var nx = e.nextElementSibling;
+        if (e.tagName !== 'TR' && r.height < 40 && (!nx || /TABLE|UL|OL/.test(nx.tagName) || nx.querySelector && nx.querySelector('table'))) {
+          pts.push(Math.round((r.top - top) * k)); // 見出しの上で切る
+          continue;
+        }
+        pts.push(Math.round((r.bottom - top) * k));
+        pts.push(Math.round((r.top - top) * k));
+      }
+      return pts.sort(function (a, b) { return a - b; });
+    }
+    function paginate(canvas, W, H, pts) {
       var pxPerMm = canvas.width / W, pageH = Math.floor(H * pxPerMm), ctx = canvas.getContext('2d');
       function whiteRow(y) { var d = ctx.getImageData(0, y, canvas.width, 1).data; for (var i = 0; i < d.length; i += 16) if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) return false; return true; }
       var cuts = [0], y = 0;
       while (canvas.height - y > pageH) {
-        var cut = y + pageH, lim = y + Math.floor(pageH * 0.8);
-        for (var t = cut; t > lim; t--) if (whiteRow(t)) { cut = t; break; }
+        var cut = y + pageH, lim = y + Math.floor(pageH * 0.5), best = -1;
+        for (var q = 0; q < (pts || []).length; q++) if (pts[q] > lim && pts[q] <= cut) best = pts[q];
+        if (best > 0) cut = best;
+        else for (var t = cut; t > y + Math.floor(pageH * 0.8); t--) if (whiteRow(t)) { cut = t; break; }
         cuts.push(cut); y = cut;
       }
       cuts.push(canvas.height);
@@ -1604,7 +1626,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         var canvas = await window.html2canvas(c, { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
         var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
         // 印刷と同じく、1枚に入らないときは2枚目に続ける（文字の途中で切れないよう、白い行で区切る）
-        var pages = paginate(canvas, W, H);
+        var pages = paginate(canvas, W, H, cutPoints(c, canvas.width / c.getBoundingClientRect().width));
         for (var pi = 0; pi < pages.length; pi++) {
           if (pi > 0) pdf.addPage();
           pdf.addImage(pages[pi].c.toDataURL('image/jpeg', 0.95), 'JPEG', ML, MT, W, pages[pi].hmm);
