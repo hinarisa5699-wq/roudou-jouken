@@ -1667,6 +1667,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         console.log(TAG + ' ' + (e && e.message || e));
         toast('PDFを作れませんでした：' + (e && e.message || e));
       } finally {
+        // 採用通知書の画面から入力画面に戻り、採用通知 保管BOXに戻る
+        var back = findBtn(/入力に戻る/);
+        if (back) { back.click(); for (var b2 = 0; b2 < 30 && !findBtn(/採用通知\s*保管BOX/); b2++) await sleep(100); }
         var box = findBtn(/採用通知\s*保管BOX/);
         if (box) box.click();
         busy = false;
@@ -1674,7 +1677,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
     function styleLike(p, b) {
       p.style.color = '#0a66c2';
-      p.style.borderColor = '#0a66c2';
+      p.style.background = '#fff';
+      p.style.border = '1px solid #0a66c2';
       p.style.marginLeft = getComputedStyle(b).marginLeft === '0px' ? '6px' : getComputedStyle(b).marginLeft;
     }
     function addButtons() {
