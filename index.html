@@ -1737,5 +1737,41 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     addButtons();
   })();
 </script>
+<script>
+  // 【追加 2026-12-24】採用通知書の「UI銀行」の行のすぐ下に、口座開設キャンペーン（1,000円）の案内を出す
+  (function () {
+    var TAG = '[saiyo-uibank]';
+    var NOTE = '※UI銀行の口座開設のときに、キャンペーンコード「uidx」と勤務先名「イケイケカンパニー」を入れると、1,000円がもらえます';
+    function apply() {
+      var pvs = document.querySelectorAll('.form-preview');
+      for (var i = 0; i < pvs.length; i++) {
+        var pv = pvs[i];
+        if (!/採\s*用\s*通\s*知\s*書/.test(pv.innerText || '')) continue;
+        if (pv.querySelector('.__uibank-note')) continue;
+        var els = pv.querySelectorAll('li, p, div');
+        for (var j = 0; j < els.length; j++) {
+          var e = els[j];
+          if (e.children.length > 3) continue;
+          var t = (e.textContent || '').trim();
+          if (/UI銀行/.test(t) && /口座/.test(t) && t.length < 120 && !e.querySelector('li, p, div')) {
+            var n = e.cloneNode(false);
+            n.className = (e.className ? e.className + ' ' : '') + '__uibank-note';
+            n.textContent = NOTE;
+            n.style.paddingLeft = '1em';
+            e.parentNode.insertBefore(n, e.nextSibling);
+            break;
+          }
+        }
+      }
+    }
+    var root = document.getElementById('root') || document.body;
+    var timer = null;
+    new MutationObserver(function () {
+      if (timer) return;
+      timer = setTimeout(function () { timer = null; try { apply(); } catch (e) { console.log(TAG + ' ' + e); } }, 50);
+    }).observe(root, { childList: true, subtree: true, characterData: true });
+    apply();
+  })();
+</script>
 </body>
 </html>
