@@ -1524,5 +1524,192 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     addButtons();
   })();
 </script>
+<script>
+  /* 【追加 2026-12-24】採用通知書もPDFファイルで保存できるようにする。
+     ① 採用通知書の画面：「🖨 印刷 / PDF」の横に「📄 PDFで保存」ボタンを足す（印刷画面を通さずにPDFを保存）。
+     ② 採用通知 保管BOX：各行の「開いて表示・印刷」の横に「PDF」ボタンを足す（開いてPDFを保存し、保管BOXに戻る）。
+     ファイル名は 採用通知書_氏名_YYYY-MM-DD.pdf（日付は入社日）。アプリ本体には手を入れず、画面にボタンを足すだけ。 */
+  (function () {
+    var TAG = '[saiyo-pdf]';
+    var busy = false;
+    function txt(el) { return String((el && el.textContent) || '').replace(/[\s　]+/g, ' ').trim(); }
+    function toast(m) {
+      var d = document.createElement('div');
+      d.textContent = m;
+      d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;z-index:99999;box-shadow:0 4px 14px rgba(0,0,0,.25);';
+      document.body.appendChild(d);
+      setTimeout(function () { d.remove(); }, 4000);
+    }
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function findBtn(re, scope) {
+      var bs = (scope || document).querySelectorAll('button');
+      for (var i = 0; i < bs.length; i++) if (re.test(txt(bs[i]))) return bs[i];
+      return null;
+    }
+    function printRules() {
+      var out = '';
+      var ss = document.querySelectorAll('style');
+      for (var i = 0; i < ss.length; i++) {
+        var s = ss[i].textContent, k = s.indexOf('@media print');
+        if (k < 0) continue;
+        var st = s.indexOf('{', k), d = 0, j;
+        for (j = st; j < s.length; j++) { if (s[j] === '{') d++; else if (s[j] === '}') { d--; if (d === 0) break; } }
+        var inner = s.slice(st + 1, j);
+        inner.replace(/([^{}]+)\{([^{}]*)\}/g, function (m, sel, body) {
+          sel = sel.trim();
+          if (!/\.form|\.sub-item/.test(sel) || /@page/.test(sel)) return m;
+          out += sel.split(',').map(function (x) { return '.__spdfwrap ' + x.trim(); }).join(',') + '{' + body + '}\n';
+          return m;
+        });
+      }
+      return out;
+    }
+    function saiyoPreview() {
+      var ps = document.querySelectorAll('.form-preview');
+      for (var k = 0; k < ps.length; k++) if (/採\s*用\s*通\s*知\s*書/.test(ps[k].textContent)) return ps[k];
+      return null;
+    }
+    function paginate(canvas, W, H) {
+      var pxPerMm = canvas.width / W, pageH = Math.floor(H * pxPerMm), ctx = canvas.getContext('2d');
+      function whiteRow(y) { var d = ctx.getImageData(0, y, canvas.width, 1).data; for (var i = 0; i < d.length; i += 16) if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) return false; return true; }
+      var cuts = [0], y = 0;
+      while (canvas.height - y > pageH) {
+        var cut = y + pageH, lim = y + Math.floor(pageH * 0.8);
+        for (var t = cut; t > lim; t--) if (whiteRow(t)) { cut = t; break; }
+        cuts.push(cut); y = cut;
+      }
+      cuts.push(canvas.height);
+      var pages = [];
+      for (var i = 0; i < cuts.length - 1; i++) {
+        var h = cuts[i + 1] - cuts[i], pc = document.createElement('canvas');
+        pc.width = canvas.width; pc.height = h;
+        pc.getContext('2d').drawImage(canvas, 0, cuts[i], canvas.width, h, 0, 0, canvas.width, h);
+        pages.push({ c: pc, hmm: h / pxPerMm });
+      }
+      return pages;
+    }
+    async function makeSaiyoPdf(preview) {
+      var W = 174, H = 253, ML = 18, MT = 22; // 印刷と同じ：A4（210×297mm）から上下22mm・左右18mmの余白を引いた紙面
+      var wrap = document.createElement('div');
+      wrap.className = '__spdfwrap';
+      wrap.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + W + 'mm;background:#fff;';
+      var st = document.createElement('style');
+      st.textContent = printRules() + '.__spdfwrap .form-preview{width:' + W + 'mm !important;min-height:0 !important;height:auto !important;padding:0 !important;margin:0 !important;box-shadow:none !important;zoom:1 !important;transform:none !important;}';
+      wrap.appendChild(st);
+      var c = preview.cloneNode(true);
+      wrap.appendChild(c);
+      document.body.appendChild(wrap);
+      try {
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        var canvas = await window.html2canvas(c, { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false });
+        var pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+        // 印刷と同じく、1枚に入らないときは2枚目に続ける（文字の途中で切れないよう、白い行で区切る）
+        var pages = paginate(canvas, W, H);
+        for (var pi = 0; pi < pages.length; pi++) {
+          if (pi > 0) pdf.addPage();
+          pdf.addImage(pages[pi].c.toDataURL('image/jpeg', 0.95), 'JPEG', ML, MT, W, pages[pi].hmm);
+        }
+        var t = txt(c);
+        var nm = (t.match(/^(.+?)\s*様/) || [])[1] || '';
+        nm = nm.replace(/[\s　]+/g, '');
+        var dm = t.match(/入社日\s*(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日/);
+        var dt = dm ? dm[1] + '-' + ('0' + dm[2]).slice(-2) + '-' + ('0' + dm[3]).slice(-2) : '';
+        var fn = '採用通知書_' + (nm || '氏名なし') + (dt ? '_' + dt : '') + '.pdf';
+        pdf.save(fn);
+        return fn;
+      } finally {
+        wrap.remove();
+      }
+    }
+    async function pdfHere() {
+      if (busy) return;
+      busy = true;
+      try {
+        if (!window.html2canvas || !window.jspdf) throw new Error('PDFの部品が読み込めていません');
+        var pv = saiyoPreview();
+        if (!pv) throw new Error('採用通知書の画面が見つかりません');
+        var fn = await makeSaiyoPdf(pv);
+        toast('PDFを保存しました：' + fn);
+      } catch (e) {
+        console.log(TAG + ' ' + (e && e.message || e));
+        toast('PDFを作れませんでした：' + (e && e.message || e));
+      } finally { busy = false; }
+    }
+    function boxRowOf(btn) {
+      var el = btn.parentElement, row = null;
+      for (var i = 0; i < 6 && el && el !== document.body; i++) {
+        var n = 0, bs = el.querySelectorAll('button');
+        for (var j = 0; j < bs.length; j++) if (/^開いて表示/.test(txt(bs[j]))) n++;
+        if (n === 1) row = el; else if (n > 1) break;
+        el = el.parentElement;
+      }
+      return row;
+    }
+    async function pdfFromBox(row) {
+      if (busy) return;
+      busy = true;
+      var name = (txt(row).match(/^(.+?)\s*様/) || [])[1] || '';
+      name = name.replace(/[\s　]+/g, '');
+      try {
+        if (!window.html2canvas || !window.jspdf) throw new Error('PDFの部品が読み込めていません');
+        findBtn(/^開いて表示/, row).click();
+        var pv = null;
+        for (var i = 0; i < 60; i++) {
+          await sleep(100);
+          var p = saiyoPreview();
+          if (p && p.textContent.replace(/[\s　]+/g, '').indexOf(name + '様') >= 0) { pv = p; break; }
+        }
+        if (!pv) throw new Error('採用通知書の画面が開けませんでした');
+        await sleep(400);
+        var fn = await makeSaiyoPdf(pv);
+        toast('PDFを保存しました：' + fn);
+      } catch (e) {
+        console.log(TAG + ' ' + (e && e.message || e));
+        toast('PDFを作れませんでした：' + (e && e.message || e));
+      } finally {
+        var box = findBtn(/採用通知\s*保管BOX/);
+        if (box) box.click();
+        busy = false;
+      }
+    }
+    function styleLike(p, b) {
+      p.style.color = '#0a66c2';
+      p.style.borderColor = '#0a66c2';
+      p.style.marginLeft = getComputedStyle(b).marginLeft === '0px' ? '6px' : getComputedStyle(b).marginLeft;
+    }
+    function addButtons() {
+      var bs = document.querySelectorAll('button');
+      for (var i = 0; i < bs.length; i++) {
+        var b = bs[i], t = txt(b), nx = b.nextSibling;
+        if (/印刷\s*\/\s*PDF$/.test(t) && !/保存/.test(t) && saiyoPreview() && findBtn(/採用通知を保管BOXへ保存/)) {
+          if (nx && nx.classList && nx.classList.contains('__spdfbtn')) continue;
+          var p = b.cloneNode(false);
+          p.classList.add('__spdfbtn');
+          p.textContent = '📄 PDFで保存';
+          p.title = '印刷画面を通さずに、この採用通知書をPDFファイルで保存します';
+          styleLike(p, b);
+          p.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); pdfHere(); });
+          b.parentNode.insertBefore(p, b.nextSibling);
+        } else if (/^開いて表示/.test(t)) {
+          if (nx && nx.classList && nx.classList.contains('__spdfbtn')) continue;
+          if (!boxRowOf(b)) continue;
+          var q = b.cloneNode(false);
+          q.classList.add('__spdfbtn');
+          q.textContent = 'PDF';
+          q.title = 'この人の採用通知書をPDFで保存します';
+          styleLike(q, b);
+          q.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var r = boxRowOf(this); if (r) pdfFromBox(r); });
+          b.parentNode.insertBefore(q, b.nextSibling);
+        }
+      }
+      // 採用通知書の画面でなくなったら、上のボタンを外す
+      if (!saiyoPreview()) { var olds = document.querySelectorAll('.__spdfbtn'); for (var k = 0; k < olds.length; k++) if (/PDFで保存/.test(olds[k].textContent)) olds[k].remove(); }
+    }
+    window.__saiyoPdfAdd = addButtons;
+    var root = document.getElementById('root');
+    if (root) new MutationObserver(function () { addButtons(); }).observe(root, { childList: true, subtree: true });
+    addButtons();
+  })();
+</script>
 </body>
 </html>
