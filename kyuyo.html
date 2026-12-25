@@ -22,7 +22,8 @@
   <div class="box">
     <h1>給与シミュレーター（面接用）</h1>
     <p>このページは会社の賃金規定を含むためパスワードで保護されています。<br>事務で共有のパスワードを入力してください。</p>
-    <input id="pw" type="password" placeholder="パスワード" autocomplete="off" autofocus>
+    <input type="text" name="username" autocomplete="username" value="給与シミュレーター" readonly tabindex="-1" aria-label="アプリ名" style="display:block;margin:0 auto 6px;text-align:center;border:0;background:transparent;color:#888;font-size:12px;padding:0;outline:none">
+    <input id="pw" name="password" type="password" placeholder="パスワード" autocomplete="current-password" autofocus>
     <button id="go">開く</button>
     <div class="err" id="err"></div>
   </div>
